@@ -5,6 +5,7 @@ import { store, useData } from "../data/store";
 import { unitCost } from "../lib/calc";
 import { n1, uid, y2 } from "../lib/format";
 import { groupMats, MAT_CATS, matCat, matchName, usageCount } from "../lib/matcat";
+import { gramsPerUnit, JUNZURU, matAllergens, matIsAdd, matLabel, TOKUTEI } from "../lib/label";
 import { isLowMat, packIn } from "../lib/stock";
 import type { Material } from "../lib/types";
 import { DelButton, NumField, SelectField, TextField, toast } from "../ui/parts";
@@ -15,6 +16,57 @@ let query = "";
 
 function patch(id: string, p: Partial<Material>) {
   store.apply([{ t: "patch", col: "mats", id, patch: p }]);
+}
+
+/** 原材料表示とアレルギー(SPEC.md 13章) */
+function LabelFields({ m }: { m: Material }) {
+  const algs = matAllergens(m);
+  const guessed = m.alg === undefined;
+  const toggle = (a: string) => {
+    const next = algs.includes(a) ? algs.filter((x) => x !== a) : [...algs, a];
+    patch(m.id, { alg: next });
+  };
+  const chip = (a: string) => (
+    <button key={a} type="button" class={"alg" + (algs.includes(a) ? " on" : "")} aria-pressed={algs.includes(a)} onClick={() => toggle(a)}>
+      {a}
+    </button>
+  );
+  const junOn = algs.filter((a) => (JUNZURU as readonly string[]).includes(a));
+  return (
+    <div class="mat-label">
+      <h3>原材料表示とアレルギー</h3>
+      <div class="grid">
+        <TextField
+          label="表示名(例: 薄力粉 → 小麦粉)"
+          cls="full"
+          value={m.label ?? ""}
+          placeholder={matLabel({ ...m, label: "" })}
+          onCommit={(v) => patch(m.id, { label: v.trim() })}
+        />
+        {gramsPerUnit({ ...m, gpu: undefined }) === null && (
+          <NumField label={`1${m.unit}の重さ(g)`} value={m.gpu ?? 0} blankZero onCommit={(v) => patch(m.id, { gpu: v })} />
+        )}
+        <label class="full box-switch" style={{ flexDirection: "row" }}>
+          <input type="checkbox" checked={matIsAdd(m)} onChange={(e) => patch(m.id, { add: e.currentTarget.checked })} />
+          添加物(表示では「/」のあとに書く。例: ベーキングパウダー → 膨張剤)
+        </label>
+      </div>
+      <p class="mut" style={{ margin: "8px 0 4px" }}>
+        アレルギー(特定原材料)。押すと付け外しできます。
+        {guessed && <b style={{ color: "var(--neg)" }}> いまは名前からの推測です。</b>}
+      </p>
+      <div class="algs">{TOKUTEI.map(chip)}</div>
+      <details open={junOn.length > 0}>
+        <summary>特定原材料に準ずるもの(20品目){junOn.length ? `: ${junOn.join("・")}` : ""}</summary>
+        <div class="algs">{JUNZURU.map(chip)}</div>
+      </details>
+      {guessed && (
+        <button style={{ marginTop: "6px" }} onClick={() => patch(m.id, { alg: algs })}>
+          {algs.length ? `「${algs.join("・")}」で確定` : "アレルギーなしで確定"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 function MatCard({ m, onClose }: { m: Material; onClose: () => void }) {
@@ -50,6 +102,7 @@ function MatCard({ m, onClose }: { m: Material; onClose: () => void }) {
           </span>
         )}
       </div>
+      <LabelFields m={m} />
       <div class="row" style={{ marginTop: "8px" }}>
         <button
           onClick={() => {

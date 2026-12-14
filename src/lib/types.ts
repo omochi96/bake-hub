@@ -53,6 +53,14 @@ export interface Material {
   min: number;
   /** 材料の種類(粉・穀物、乳製品・油脂など)。なければ名前から推測する */
   cat?: string;
+  /** 原材料表示での名前(例: 薄力粉 → 小麦粉)。なければ品名 */
+  label?: string;
+  /** アレルギー(特定原材料・準ずるもの)。まだ確かめていなければ undefined(名前から推測する) */
+  alg?: string[];
+  /** 添加物(原材料表示で「/」のあとに書く)。なければ名前から推測する */
+  add?: boolean;
+  /** 1個(g・ml 以外の単位)あたりの重さ(g)。原材料を重い順に並べるのに使う */
+  gpu?: number;
 }
 
 export interface RecipeLine {

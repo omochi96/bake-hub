@@ -1509,3 +1509,41 @@ small.oven-t {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* 材料: 原材料表示とアレルギー */
+.mat-label {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 8px;
+}
+.mat-label h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.algs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+}
+.algs .alg {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 18px;
+  font-size: 13px;
+}
+.algs .alg.on {
+  background: var(--acc);
+  color: var(--accink);
+  border-color: var(--acc);
+}
+/* 商品: 原材料表示 */
+.label-box {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  line-height: 1.7;
+  word-break: break-word;
+  user-select: text;
+}

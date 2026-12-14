@@ -23,6 +23,7 @@ import {
 import { matCat, usageCount } from "../lib/matcat";
 import { n1, uid, y2, yen } from "../lib/format";
 import { squarePhoto } from "../lib/image";
+import { ingredientLabel } from "../lib/label";
 import { isLowProd } from "../lib/stock";
 import {
   GENRES,
@@ -431,6 +432,55 @@ function BaseCard({ p, tot }: { p: Product; tot: number }) {
   );
 }
 
+/** 原材料表示の下書き(SPEC.md 13章) */
+function LabelCard({ p }: { p: Product }) {
+  const d = useData();
+  const r = ingredientLabel(p, matLookup(d.mats, d.prods));
+  if (!r.main.length && !r.adds.length) return null;
+  const tops = (p.secs ?? []).filter((x) => x.opt);
+  const names = (ms: { name: string }[]) => [...new Set(ms.map((m) => m.name))].join("、");
+  return (
+    <div class="card">
+      <h2>原材料表示</h2>
+      <div class="label-box">
+        <b>原材料名</b>: {r.text}
+      </div>
+      <p style={{ margin: "8px 0 4px" }}>
+        <b>アレルギー(特定原材料)</b>: {r.tokutei.length ? r.tokutei.join("・") : "なし"}
+        {r.junzuru.length > 0 && (
+          <>
+            <br />
+            <b>特定原材料に準ずるもの</b>: {r.junzuru.join("・")}
+          </>
+        )}
+      </p>
+      <button
+        onClick={() => {
+          navigator.clipboard
+            ?.writeText(`原材料名: ${r.text}`)
+            .then(() => toast("原材料表示をコピーしました"))
+            .catch(() => toast("コピーできませんでした"));
+        }}
+      >
+        コピー
+      </button>
+      {r.unchecked.length > 0 && (
+        <p class="mut" style={{ color: "var(--neg)" }}>
+          アレルギーを確かめていない材料: {names(r.unchecked)}(名前から推測しています。材料タブで確かめてください)
+        </p>
+      )}
+      {r.noWeight.length > 0 && (
+        <p class="mut">重さが分からない材料: {names(r.noWeight)}(並びは最後。材料タブで「1個の重さ」を入れると重い順になります)</p>
+      )}
+      <p class="mut" style={{ marginBottom: 0 }}>
+        ルセットの材料を、使う量の多い順に並べています。材料の名前は材料タブの「表示名」で変えられます。
+        {tops.length > 0 && `トッピング(${tops.map((x) => x.name).join("、")})は入れていません。`}
+        表示のきまりに合っているかは、最後にご自身で確かめてください。
+      </p>
+    </div>
+  );
+}
+
 function ProdDetail({ id }: { id: string }) {
   const d = useData();
   const photos = usePhotos();
@@ -511,6 +561,7 @@ function ProdDetail({ id }: { id: string }) {
           {goods ? "そろそろ仕入れましょう" : "そろそろ作りましょう"}
         </div>
       )}
+      {!goods && <LabelCard p={p} />}
       {goods ? (
         <>
           <div class="card">
