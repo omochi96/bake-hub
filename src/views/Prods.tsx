@@ -23,7 +23,7 @@ import {
 import { matCat, usageCount } from "../lib/matcat";
 import { n1, uid, y2, yen } from "../lib/format";
 import { squarePhoto } from "../lib/image";
-import { ingredientLabel } from "../lib/label";
+import { ingredientLabel, matLabel } from "../lib/label";
 import { isLowProd } from "../lib/stock";
 import {
   GENRES,
@@ -464,6 +464,23 @@ function LabelCard({ p }: { p: Product }) {
       >
         コピー
       </button>
+      <details style={{ marginTop: "10px" }}>
+        <summary>原材料名を直す</summary>
+        <p class="mut" style={{ margin: "6px 0" }}>
+          左が仕入れの名前、右が表示する名前です。直した名前は、この材料を使うほかの商品の表示にも使われます。同じ名前にすると1つにまとまります(例: 薄力粉と強力粉 → 小麦粉)。空にすると仕入れの名前に戻ります。
+        </p>
+        {r.mats.map((m) => (
+          <div key={m.id} class="lbl-row">
+            <span class="lbl-src">{m.name}</span>
+            <TextField
+              label=""
+              value={m.label ?? ""}
+              placeholder={matLabel({ ...m, label: "" })}
+              onCommit={(v) => store.apply([{ t: "patch", col: "mats", id: m.id, patch: { label: v.trim() } }])}
+            />
+          </div>
+        ))}
+      </details>
       {r.unchecked.length > 0 && (
         <p class="mut" style={{ color: "var(--neg)" }}>
           アレルギーを確かめていない材料: {names(r.unchecked)}(名前から推測しています。材料タブで確かめてください)
@@ -473,7 +490,7 @@ function LabelCard({ p }: { p: Product }) {
         <p class="mut">重さが分からない材料: {names(r.noWeight)}(並びは最後。材料タブで「1個の重さ」を入れると重い順になります)</p>
       )}
       <p class="mut" style={{ marginBottom: 0 }}>
-        ルセットの材料を、使う量の多い順に並べています。材料の名前は材料タブの「表示名」で変えられます。
+        ルセットの材料を、使う量の多い順に並べています。
         {tops.length > 0 && `トッピング(${tops.map((x) => x.name).join("、")})は入れていません。`}
         表示のきまりに合っているかは、最後にご自身で確かめてください。
       </p>

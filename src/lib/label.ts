@@ -98,6 +98,8 @@ export interface IngredientLabel {
   noWeight: Material[];
   /** 表示の文(原材料名:の後ろ) */
   text: string;
+  /** 使っている材料(表示の順) */
+  mats: Material[];
 }
 
 /** 商品の原材料表示の下書き。トッピングの枠は入れない。生地の行は元の材料に広げる */
@@ -110,7 +112,7 @@ export function ingredientLabel(p: Product, mat: MatLookup): IngredientLabel {
     else per.set(x.mat.id, { m: x.mat, q: x.need });
   }
   // 1回分の量でそろえる(作る数 1 の量でも、比べるだけなので同じ)
-  const byName = new Map<string, { name: string; grams: number | null; add: boolean }>();
+  const byName = new Map<string, { name: string; grams: number | null; add: boolean; ms: Material[] }>();
   const noWeight: Material[] = [];
   const unchecked: Material[] = [];
   const algs = new Set<string>();
@@ -124,14 +126,18 @@ export function ingredientLabel(p: Product, mat: MatLookup): IngredientLabel {
     const key = (add ? "+" : "") + name;
     const g = gpu === null ? null : q * gpu;
     const cur = byName.get(key);
-    if (cur) cur.grams = cur.grams === null || g === null ? (cur.grams ?? g) : cur.grams + g;
-    else byName.set(key, { name, grams: g, add });
+    if (cur) {
+      cur.grams = cur.grams === null || g === null ? (cur.grams ?? g) : cur.grams + g;
+      cur.ms.push(m);
+    } else byName.set(key, { name, grams: g, add, ms: [m] });
   }
-  const sort = (xs: { name: string; grams: number | null }[]) =>
-    xs.sort((a, b) => (b.grams ?? -1) - (a.grams ?? -1)).map(({ name, grams }) => ({ name, grams }));
+  const order = (xs: { grams: number | null }[]) => xs.sort((a, b) => (b.grams ?? -1) - (a.grams ?? -1));
   const all = [...byName.values()];
-  const main = sort(all.filter((x) => !x.add));
-  const adds = sort(all.filter((x) => x.add));
+  const mainE = order(all.filter((x) => !x.add)) as typeof all;
+  const addsE = order(all.filter((x) => x.add)) as typeof all;
+  const main = mainE.map(({ name, grams }) => ({ name, grams }));
+  const adds = addsE.map(({ name, grams }) => ({ name, grams }));
+  const mats = [...mainE, ...addsE].flatMap((x) => x.ms);
   const tokutei = TOKUTEI.filter((a) => algs.has(a));
   const junzuru = JUNZURU.filter((a) => algs.has(a));
   const alg = [...tokutei, ...junzuru];
@@ -139,5 +145,5 @@ export function ingredientLabel(p: Product, mat: MatLookup): IngredientLabel {
   let text = names(main);
   if (adds.length) text += ` / ${names(adds)}`;
   if (alg.length) text += `${text ? "、" : ""}(一部に${alg.join("・")}を含む)`;
-  return { main, adds, tokutei, junzuru, unchecked, noWeight, text };
+  return { main, adds, tokutei, junzuru, unchecked, noWeight, text, mats };
 }

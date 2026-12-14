@@ -1547,3 +1547,18 @@ small.oven-t {
   word-break: break-word;
   user-select: text;
 }
+.lbl-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+  align-items: center;
+  border-top: 1px dashed var(--line);
+  padding: 6px 0;
+}
+.lbl-row .lbl-src {
+  font-size: 13px;
+  word-break: break-word;
+}
+.lbl-row label {
+  margin: 0;
+}
