@@ -304,10 +304,58 @@ function SquareFillButton({ date, onFill }: { date: string; onFill: (f: SquareFi
   );
 }
 
+/** 登録した予定を直す(日付、名前、場所、時間)。記録があれば、記録の日付と名前も合わせる */
+function EditSchedule({ s, rec, onClose }: { s: Schedule; rec?: EventRecord; onClose: () => void }) {
+  const [f, setF] = useState({ date: s.date, name: s.name, place: s.place ?? "", start: s.start ?? "", end: s.end ?? "" });
+  const inp = (k: keyof typeof f, label: string, type: "text" | "date" | "time" = "text", cls?: string) => (
+    <label class={cls}>
+      {label}
+      <input
+        type={type as "text"}
+        value={f[k]}
+        onInput={(e) => {
+          const v = e.currentTarget.value;
+          setF((x) => ({ ...x, [k]: v }));
+        }}
+      />
+    </label>
+  );
+  return (
+    <div class="card">
+      <h2>予定を編集</h2>
+      <div class="grid">
+        {inp("start", "開始", "time")}
+        {inp("end", "終了", "time")}
+        {inp("date", "日付", "date", "full")}
+        {inp("name", "イベント名", "text", "full")}
+        {inp("place", "出店場所", "text", "full")}
+      </div>
+      <div class="row" style={{ marginTop: "10px" }}>
+        <button
+          class="pri"
+          onClick={() => {
+            const name = f.name.trim();
+            if (!name || !f.date) return toast("日付とイベント名を入力してください");
+            const ops: Op[] = [{ t: "patch", col: "sched", id: s.id, patch: { ...f, name, place: f.place.trim() } }];
+            if (rec) ops.push({ t: "patch", col: "events", id: rec.id, patch: { date: f.date, name } });
+            store.apply(ops);
+            toast("予定を直しました");
+            onClose();
+          }}
+        >
+          保存
+        </button>
+        <button onClick={onClose}>やめる</button>
+      </div>
+    </div>
+  );
+}
+
 function EvDetail({ s }: { s: Schedule }) {
   const d = useData();
   const r = d.events.find((x) => x.sid === s.id);
   const [D, setD] = useState<Draft>(() => loadDraft(r));
+  const [editing, setEditing] = useState(false);
   const latest = useRef(D);
   latest.current = D;
   const num = (k: Exclude<keyof Draft, "memo" | "items">, label: string) => (
@@ -381,9 +429,16 @@ function EvDetail({ s }: { s: Schedule }) {
         ← イベント一覧
       </button>
       <h1 style={{ marginBottom: "2px" }}>{s.name}</h1>
-      <p class="mut" style={{ margin: "0 0 12px" }}>
+      <p class="mut" style={{ margin: "0 0 8px" }}>
         {schedTime(s)}
       </p>
+      {editing ? (
+        <EditSchedule s={s} rec={r} onClose={() => setEditing(false)} />
+      ) : (
+        <button style={{ marginBottom: "12px" }} onClick={() => setEditing(true)}>
+          時間・日付・場所を編集
+        </button>
+      )}
       {r && <Result r={r} />}
       <div class="card">
         <h2>{r ? "記録を編集" : "売上と出店の記録"}</h2>
