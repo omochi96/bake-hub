@@ -375,11 +375,11 @@ header.top small {
   height: auto;
   border-radius: 14px;
 }
-/* 写真の左の空いているところにロゴを重ねる */
+/* 写真の右下の空いているところにロゴを重ねる */
 .hero .ph-logo {
   position: absolute;
-  left: 3%;
-  bottom: 8%;
+  right: 3%;
+  bottom: 6%;
   width: 23%;
   height: auto;
   aspect-ratio: 1;

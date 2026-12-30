@@ -19,7 +19,7 @@ export function Home() {
   return (
     <>
       <div class="hero">
-        <img class="ph-cake" src={cakeImg} alt="" width="980" height="490" />
+        <img class="ph-cake" src={cakeImg} alt="" width="1280" height="720" />
         <img class="ph-logo" src={logoMark} alt="" />
       </div>
       <h1>ホーム</h1>
