@@ -4,6 +4,7 @@ import boxImg from "../assets/box.jpg";
 import { store, useData } from "../data/store";
 import { unitCost } from "../lib/calc";
 import { n1, uid, y2 } from "../lib/format";
+import { liveMats, matUsed } from "../lib/lines";
 import { groupMats, MAT_CATS, matCat, matchName, usageCount } from "../lib/matcat";
 import { gramsPerUnit, JUNZURU, matAllergens, matIsAdd, matLabel, TOKUTEI } from "../lib/label";
 import { isLowMat, packIn } from "../lib/stock";
@@ -90,6 +91,11 @@ function MatCard({ m, onClose }: { m: Material; onClose: () => void }) {
           value={m.qty}
           onCommit={(v) => store.apply([{ t: "incr", col: "mats", id: m.id, field: "qty", delta: v - m.qty }])}
         />
+        {m.qty < 0 && (
+          <p class="mut full" style={{ margin: 0 }}>
+            在庫より多く使った記録があるため、マイナスになっています。買った分を入庫すると合います。
+          </p>
+        )}
         <NumField label="発注点" value={m.min} onCommit={(v) => patch(m.id, { min: v })} />
       </div>
       <div class="row">
@@ -116,16 +122,11 @@ function MatCard({ m, onClose }: { m: Material; onClose: () => void }) {
           cls="right"
           onConfirm={() => {
             const d = store.data;
-            // この材料を使っているルセットからも外す
-            const ops = d.prods
-              .filter((p) => p.lines.some((l) => l.m === m.id))
-              .map((p) => ({
-                t: "patch" as const,
-                col: "prods" as const,
-                id: p.id,
-                patch: { lines: p.lines.filter((l) => l.m !== m.id) },
-              }));
-            store.apply([{ t: "del", col: "mats", id: m.id }, ...ops]);
+            // 使ったことのある材料は、ルセットに名前と原価を残すため、一覧に出さない印を付けるだけにする
+            if (matUsed(m.id, d.prods) || (d.bakes ?? []).some((b) => m.id in b.used)) {
+              patch(m.id, { gone: true });
+              toast(`${m.name}を一覧から消しました。ルセットには残っています`);
+            } else store.apply([{ t: "del", col: "mats", id: m.id }]);
           }}
         />
       </div>
@@ -155,6 +156,37 @@ function MatRow({ m, uses, onOpen }: { m: Material; uses: number; onOpen: () => 
   );
 }
 
+/** 一覧から消した材料。ルセットに残っているので、ここから元に戻せる */
+function GoneMats() {
+  const d = useData();
+  const gone = d.mats.filter((m) => m.gone);
+  if (!gone.length) return null;
+  const use = usageCount(d.prods);
+  return (
+    <details class="card" style={{ marginTop: "16px" }}>
+      <summary>消した材料({gone.length})</summary>
+      <p class="mut">この一覧から消しても、使っているルセットには残っています。</p>
+      {gone.map((m) => (
+        <div class="row gone-row" key={m.id}>
+          <span>
+            {m.name}
+            {use[m.id] ? <small class="mut"> {use[m.id]}品で使用</small> : null}
+          </span>
+          <button
+            class="right"
+            onClick={() => {
+              patch(m.id, { gone: false });
+              toast(`${m.name}を一覧に戻しました`);
+            }}
+          >
+            元に戻す
+          </button>
+        </div>
+      ))}
+    </details>
+  );
+}
+
 export function Mats() {
   const d = useData();
   const [open, setOpen] = useState<string | null>(openId);
@@ -165,7 +197,7 @@ export function Mats() {
   };
   const al = d.mats.filter(isLowMat);
   const use = usageCount(d.prods);
-  const hits = d.mats.filter((m) => matchName(m.name, q));
+  const hits = liveMats(d.mats).filter((m) => matchName(m.name, q));
   const groups = groupMats(hits, use);
   return (
     <>
@@ -227,6 +259,7 @@ export function Mats() {
           </div>
         </section>
       ))}
+      {!q && <GoneMats />}
     </>
   );
 }

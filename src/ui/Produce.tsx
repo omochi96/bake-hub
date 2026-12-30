@@ -4,6 +4,7 @@ import { bakeOps, undoBakeOps } from "../data/bakes";
 import { store, useData } from "../data/store";
 import { lotSize, matLookup, pieceWord, productCost, yieldOf } from "../lib/calc";
 import { n1, num, today, uid } from "../lib/format";
+import { isChecked, toggleCheck, type Checks } from "../lib/lines";
 import { produce, produceNeeds, producePieces } from "../lib/stock";
 import type { Bake, BakeUse, Product, WholeSale } from "../lib/types";
 import { DelButton, toast } from "./parts";
@@ -25,6 +26,28 @@ export function UseToggle({ value, onChange }: { value: BakeUse; onChange: (v: B
 
 /** 作る数・目的(タブを移っても覚えておく。保存はしない) */
 const memo: Record<string, { n: number; use: BakeUse; tops: string[]; client: string; lots: number; sell: boolean }> = {};
+
+/** 計量のチェック(この端末にだけ覚える。ルセットか予定ごと) */
+const CKEY = "bakehub-weighed";
+function loadChecks(): Record<string, Checks> {
+  try {
+    return JSON.parse(localStorage.getItem(CKEY) ?? "{}") as Record<string, Checks>;
+  } catch {
+    return {};
+  }
+}
+function saveChecks(key: string, c: Checks | null) {
+  const all = loadChecks();
+  if (c && Object.keys(c.on).length) all[key] = c;
+  else delete all[key];
+  // 1週間より前のものは捨てる
+  for (const k of Object.keys(all)) if (Date.now() - all[k].at > 7 * 864e5) delete all[k];
+  try {
+    localStorage.setItem(CKEY, JSON.stringify(all));
+  } catch {
+    /* 保存できなくても画面は使える */
+  }
+}
 
 /** 作る数を入れて記録する。材料と包装資材の必要量がその場で出る */
 export function ProduceForm({
@@ -49,6 +72,11 @@ export function ProduceForm({
   const [st, setSt] = useState(
     memo[key] ?? { n: qty || yieldOf(p, mat), use: "event" as BakeUse, tops: [] as string[], client: "", lots: 1, sell: true },
   );
+  const [checks, setChecks] = useState<Checks | undefined>(() => loadChecks()[key]);
+  const check = (c: Checks | null) => {
+    saveChecks(key, c);
+    setChecks(c ?? undefined);
+  };
   const set = (v: Partial<typeof st>) => {
     memo[key] = { ...st, ...v };
     setSt(memo[key]);
@@ -68,6 +96,29 @@ export function ProduceForm({
   const groups = [...new Set(rec.map((x) => x.group))];
   const pk = needs.filter((x) => x.kind === "pack");
   const packs = (st.use === "whole" ? p.wpacks : p.packs) ?? [];
+  // 計量のチェックの名前。同じ材料が2か所にあっても別々に付けられるよう、行の順番も入れる
+  const now = Date.now();
+  const rows = rec.map((x) => {
+    const same = rec.filter((y) => y.mat.id === x.mat.id);
+    const ck = `${x.mat.id}:${same.indexOf(x)}`;
+    const need = Math.round(x.need * 100) / 100;
+    return { x, ck, need, ok: isChecked(checks, ck, need, now) };
+  });
+  const nOk = rows.filter((r) => r.ok).length;
+  const recRow = ({ x, ck, need, ok }: (typeof rows)[number]) => (
+    <label class={"rl ck" + (ok ? " ok" : "")} key={ck}>
+      <input type="checkbox" checked={ok} aria-label={`${x.mat.name}を計量した`} onChange={() => check(toggleCheck(checks, ck, need, Date.now()))} />
+      <span>
+        {x.mat.name}
+        {x.mat.gone && <small class="mut"> 材料一覧から削除済み</small>}
+      </span>
+      {x.short && !x.mat.gone && <em>在庫不足</em>}
+      <b>
+        {n1(x.need)}
+        {x.mat.unit}
+      </b>
+    </label>
+  );
   const row = (x: (typeof needs)[number], k: number) => (
     <div class="rl" key={k}>
       <span>{x.mat.name}</span>
@@ -147,10 +198,18 @@ export function ProduceForm({
           ))}
         </div>
       )}
+      {rows.length > 0 && (
+        <div class="ck-head">
+          <span>
+            計量した材料 <b>{nOk}/{rows.length}</b>
+          </span>
+          {nOk > 0 && <button onClick={() => check(null)}>チェックを全部外す</button>}
+        </div>
+      )}
       {groups.map((g) => (
         <div key={g}>
           {g && <div class="rl-h">{g}</div>}
-          {rec.filter((x) => x.group === g).map(row)}
+          {rows.filter((r) => r.x.group === g).map(recRow)}
         </div>
       ))}
       {pieces.length > 0 && (
@@ -173,15 +232,17 @@ export function ProduceForm({
           {packs.length ? "" : `${USE_LABEL[st.use]}の包装資材は未登録です(商品の詳細で登録できます)。`}
         </p>
       )}
+      {(needs.some((x) => x.short) || pieces.some((x) => x.short)) && (
+        <p class="mut" style={{ margin: "10px 0 0" }}>
+          在庫が足りなくても記録できます。在庫はマイナスになり、あとで入庫すると合います。
+        </p>
+      )}
       <button
         class="pri"
         style={{ marginTop: "10px" }}
         onClick={() => {
           const r = produce(p, cnt, st.use, mat, on, whole ? st.lots : undefined);
-          if (!r.ok) {
-            if (r.reason === "no-count") return toast("作る数を入力してください");
-            return toast("在庫が足りません: " + r.shortages.join("、"));
-          }
+          if (!r.ok) return toast("作る数を入力してください");
           const b: Bake = {
             id: uid(),
             date: date ?? today(),
@@ -212,10 +273,12 @@ export function ProduceForm({
           }
           store.apply(ops);
           delete memo[key];
+          check(null);
           toast(
-            !whole
+            (!whole
               ? `${p.name} ${n1(cnt)}${p.gram ? "g" : "個"}を記録し、在庫を増やしました`
-              : `${p.name} ${n1(cnt)}${pieceWord(p)}(卸し${client ? "・" + client.name : ""})を記録しました${sell ? "。納品(売上)も記録しました" : ""}`,
+              : `${p.name} ${n1(cnt)}${pieceWord(p)}(卸し${client ? "・" + client.name : ""})を記録しました${sell ? "。納品(売上)も記録しました" : ""}`) +
+              (r.shortages.length ? `。在庫がマイナスのもの: ${r.shortages.join("、")}` : ""),
           );
           onDone?.();
         }}

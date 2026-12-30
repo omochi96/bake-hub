@@ -3,6 +3,7 @@ import { useRef, useState } from "preact/hooks";
 import { store } from "../data/store";
 import { unitCost } from "../lib/calc";
 import { uid, y2 } from "../lib/format";
+import { liveMats } from "../lib/lines";
 import { matCat, suggestMats } from "../lib/matcat";
 import type { Material } from "../lib/types";
 import { toast } from "./parts";
@@ -24,19 +25,21 @@ export function MatPicker({ value, mats, use, autoFocus, onPick, prefer, fresh, 
   placeholder?: string;
 }) {
   const cur = mats.find((m) => m.id === value);
+  // 候補には、材料一覧から消した材料を出さない(選んである行の名前は残す)
+  const live = liveMats(mats);
   const [text, setText] = useState(cur?.name ?? "");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   // 選んでいる材料の名前(閉じているとき)か、入力中の文字(開いているとき)
   const shown = open ? text : cur?.name ?? "";
   const list = prefer
-    ? suggestMats(mats, text, use, 999)
+    ? suggestMats(live, text, use, 999)
         .map((m, i) => ({ m, i, p: prefer(m) ? 0 : 1 }))
         .sort((a, b) => a.p - b.p || a.i - b.i)
         .map((x) => x.m)
         .slice(0, 8)
-    : suggestMats(mats, text, use);
-  const exact = mats.some((m) => m.name.trim() === text.trim());
+    : suggestMats(live, text, use);
+  const exact = live.some((m) => m.name.trim() === text.trim());
   const pick = (id: string) => {
     onPick(id);
     setOpen(false);

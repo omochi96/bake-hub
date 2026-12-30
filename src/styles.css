@@ -1562,3 +1562,97 @@ small.oven-t {
 .lbl-row label {
   margin: 0;
 }
+
+/* ルセット: 計量のチェック */
+.ck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.ck-head button {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.rl.ck {
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.rl.ck input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin: 0;
+}
+.rl.ck em {
+  flex: none;
+}
+.rl.ck.ok span,
+.rl.ck.ok b {
+  color: var(--mut);
+  text-decoration: line-through;
+}
+
+/* ルセット: 材料の並べ替え */
+.sort-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.reorder {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.reorder li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px; /* Reorder.tsx の ROW と合わせる */
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--line);
+  background: var(--surf);
+  padding-left: 8px;
+}
+.reorder.moving li:not(.held) {
+  transition: transform 0.15s;
+}
+.reorder li.held {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+}
+.reorder .nm {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reorder .grip {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 24px;
+  color: var(--mut);
+  cursor: grab;
+  touch-action: none; /* 指で動かすとき、画面がスクロールしないように */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gone-row {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}

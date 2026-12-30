@@ -13,6 +13,7 @@ import {
 } from "../lib/calc";
 import { n1, uid, y2, yen } from "../lib/format";
 import { isSeasonal, sortProds } from "../lib/order";
+import { moveLine } from "../lib/lines";
 import { matchName, usageCount } from "../lib/matcat";
 import { isLowProd } from "../lib/stock";
 import {
@@ -27,6 +28,7 @@ import {
 import { MatPicker } from "../ui/MatPicker";
 import { DelButton, NumField, PhotoTile, TextField, toast } from "../ui/parts";
 import { BakeList, ProduceForm } from "../ui/Produce";
+import { ReorderList } from "../ui/Reorder";
 import { AddProductRow } from "./Prods";
 
 /** 開いているルセットと、編集中のルセット(タブを移っても覚えておく。保存はしない) */
@@ -143,6 +145,9 @@ function LineRow({
       >
         ×
       </button>
+      {m?.gone && (
+        <p class="line-sec mut">材料一覧から消した材料です。ルセットには残しています(材料タブの「消した材料」で戻せます)。</p>
+      )}
       {noWeight && (
         <p class="line-sec warn-note">
           「{dp!.name}」のルセットがまだ空なので、原価と材料は0で計算しています。{dp!.name}に材料を入れると反映されます。
@@ -445,6 +450,7 @@ function RecipeEditor({ p }: { p: Product }) {
   const use = usageCount(d.prods);
   // 行を足したら、その行の入力欄にすぐ文字を打てるようにする
   const [added, setAdded] = useState(-1);
+  const [sorting, setSorting] = useState(false);
   const rows = (sec?: string) =>
     p.lines
       .map((l, i) => ({ l, i }))
@@ -453,8 +459,28 @@ function RecipeEditor({ p }: { p: Product }) {
           (l.sec ?? "") === (sec ?? "") ||
           (!sec && l.sec && !p.secs?.some((x) => x.id === l.sec)),
       );
+  const lineName = (l: RecipeLine) =>
+    l.d !== undefined || l.c !== undefined
+      ? (mat.prod?.((l.d ?? l.c)!)?.name ?? "(未選択)") + (l.d !== undefined ? "の生地" : "")
+      : (mat(l.m)?.name ?? "(材料が未選択)");
+  const lineUnit = (l: RecipeLine) => (l.d !== undefined ? "g" : l.c !== undefined ? "枚" : (mat(l.m)?.unit ?? ""));
   const block = (sec?: string) =>
-    rows(sec).map(({ i }) => (
+    sorting ? (
+      <ReorderList
+        items={rows(sec).map(({ l, i }) => ({ key: String(i), name: lineName(l), sub: `${n1(l.qty)}${lineUnit(l)}` }))}
+        onMove={(from, to) =>
+          setLines(
+            p,
+            moveLine(
+              p.lines,
+              rows(sec).map((r) => r.i),
+              from,
+              to,
+            ),
+          )
+        }
+      />
+    ) : rows(sec).map(({ i }) => (
       <LineRow
         key={i}
         p={p}
@@ -507,20 +533,28 @@ function RecipeEditor({ p }: { p: Product }) {
           }
         />
       </div>
-      <PartsBar p={p} />
+      {!sorting && <PartsBar p={p} />}
+      {p.lines.length > 1 && (
+        <div class="sort-bar">
+          <button class={sorting ? "pri" : ""} onClick={() => setSorting(!sorting)}>
+            {sorting ? "並べ替えを終わる" : "材料を並べ替える"}
+          </button>
+          {sorting && <small class="mut">右の ≡ を押したまま、上下に動かします</small>}
+        </div>
+      )}
       {/* 本体(枠に入っていない行)。枠に分けたあと、本体が空なら出さない */}
       {(!p.secs?.length || rows().length > 0) && (
         <div class={p.secs?.length ? "sec main" : ""}>
           {(p.secs?.length ?? 0) > 0 && <div class="sec-title">本体</div>}
           {block()}
-          <AddLineButtons p={p} onAdd={setAdded} />
+          {!sorting && <AddLineButtons p={p} onAdd={setAdded} />}
         </div>
       )}
       {(p.secs ?? []).map((sec) => (
         <div class={"sec" + (sec.opt ? " opt" : "")} key={sec.id}>
-          <SectionHead p={p} sec={sec} />
+          {sorting ? <div class="sec-title">{sec.name}</div> : <SectionHead p={p} sec={sec} />}
           {block(sec.id)}
-          <AddLineButtons p={p} sec={sec.id} onAdd={setAdded} />
+          {!sorting && <AddLineButtons p={p} sec={sec.id} onAdd={setAdded} />}
         </div>
       ))}
       <div class="res two">

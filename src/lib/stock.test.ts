@@ -125,15 +125,15 @@ describe("作成を記録(材料と包装資材)", () => {
 
   it("出店用: 材料と出店用の資材を減らし、在庫を増やす", async () => {
     const { produce } = await import("./stock");
-    expect(produce(p, 10, "event", mat)).toEqual({ ok: true, used: { f: 200, g: 10, o: 10 }, pused: {}, stockAdd: 10 });
+    expect(produce(p, 10, "event", mat)).toEqual({ ok: true, used: { f: 200, g: 10, o: 10 }, pused: {}, stockAdd: 10, shortages: [] });
   });
   it("卸し用: 卸し用の資材を使い、在庫は増やさない", async () => {
     const { produce } = await import("./stock");
-    expect(produce(p, 10, "whole", mat)).toEqual({ ok: true, used: { f: 200, g: 20 }, pused: {}, stockAdd: 0 });
+    expect(produce(p, 10, "whole", mat)).toEqual({ ok: true, used: { f: 200, g: 20 }, pused: {}, stockAdd: 0, shortages: [] });
   });
-  it("包装資材が足りなければ実行しない", async () => {
+  it("包装資材が足りなくても記録し、足りないものを知らせる", async () => {
     const { produce, produceNeeds } = await import("./stock");
-    expect(produce(p, 20, "event", mat)).toEqual({ ok: false, reason: "shortage", shortages: ["脱酸素剤"] });
+    expect(produce(p, 20, "event", mat)).toEqual({ ok: true, used: { f: 400, g: 20, o: 20 }, pused: {}, stockAdd: 20, shortages: ["脱酸素剤"] });
     expect(produceNeeds(p, 20, "event", mat).map((x) => [x.mat.name, x.kind, x.short])).toEqual([
       ["薄力粉", "recipe", false],
       ["ガス袋", "pack", false],
@@ -237,8 +237,8 @@ describe("枠・トッピング・生地・詰め合わせ", () => {
     const mat = matLookup(mats, all);
     // サブレ 26円/枚 × 4 + ショコラ 20円/枚 × 2 = 144円
     expect(productCost(box, mat).mat).toBeCloseTo(144);
-    expect(produce(box, 1, "event", mat)).toEqual({ ok: true, used: {}, pused: { sable: 4, choco: 2 }, stockAdd: 1 });
-    expect(produce(box, 2, "event", mat)).toEqual({ ok: false, reason: "shortage", shortages: ["ショコラ"] });
+    expect(produce(box, 1, "event", mat)).toEqual({ ok: true, used: {}, pused: { sable: 4, choco: 2 }, stockAdd: 1, shortages: [] });
+    expect(produce(box, 2, "event", mat)).toEqual({ ok: true, used: {}, pused: { sable: 8, choco: 4 }, stockAdd: 2, shortages: ["ショコラ"] });
   });
 
   it("自分の生地を使う輪になっても止まる", async () => {
@@ -292,7 +292,7 @@ describe("グラムで売る商品(グラノーラ)", () => {
     const { matLookup } = await import("./calc");
     const { produce, buildEventItems, applyEventStock } = await import("./stock");
     const mat = matLookup(mats);
-    expect(produce(g, 500, "event", mat)).toEqual({ ok: true, used: { oat: 400, hon: 100 }, pused: {}, stockAdd: 500 });
+    expect(produce(g, 500, "event", mat)).toEqual({ ok: true, used: { oat: 400, hon: 100 }, pused: {}, stockAdd: 500, shortages: [] });
     const its = buildEventItems([g], { gr: { sold: 3 } }, mat);
     expect(applyEventStock([{ ...g, stock: 500 }], [], its)).toEqual({ gr: 200 });
   });

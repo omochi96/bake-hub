@@ -61,6 +61,8 @@ export interface Material {
   add?: boolean;
   /** 1個(g・ml 以外の単位)あたりの重さ(g)。原材料を重い順に並べるのに使う */
   gpu?: number;
+  /** 材料一覧から消した印。使っているルセットには名前と原価を残す */
+  gone?: boolean;
 }
 
 export interface RecipeLine {

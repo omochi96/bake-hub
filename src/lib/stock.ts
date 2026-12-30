@@ -130,22 +130,23 @@ export function producePieces(p: Product, n: number, mat: MatLookup, on?: Readon
 
 export type ProduceResult =
   | { ok: false; reason: "no-count" }
-  | { ok: false; reason: "shortage"; shortages: string[] }
-  | { ok: true; used: Record<string, number>; pused: Record<string, number>; stockAdd: number };
+  | { ok: true; used: Record<string, number>; pused: Record<string, number>; stockAdd: number; shortages: string[] };
 
-/** 「作成を記録」。足りないものがあれば実行しない。卸し用は商品の在庫を増やさない */
+/**
+ * 「作成を記録」。在庫が足りなくても記録する(買ってすぐ使うことがあるため。在庫はマイナスになり、
+ * あとで入庫すれば数が合う)。足りないものの名前は shortages で返す。卸し用は商品の在庫を増やさない
+ */
 export function produce(p: Product, n: number, use: BakeUse, mat: MatLookup, on?: ReadonlySet<string>, lots?: number): ProduceResult {
   if (!n) return { ok: false, reason: "no-count" };
   const needs = produceNeeds(p, n, use, mat, on, lots);
   const pieces = producePieces(p, n, mat, on);
   const shortages = [...new Set([...needs.filter((x) => x.short).map((x) => x.mat.name), ...pieces.filter((x) => x.short).map((x) => x.prod.name)])];
-  if (shortages.length) return { ok: false, reason: "shortage", shortages };
   const used: Record<string, number> = {};
   for (const x of needs) used[x.mat.id] = (used[x.mat.id] ?? 0) + x.need;
   for (const k of Object.keys(used)) used[k] = r2(used[k]);
   const pused: Record<string, number> = {};
   for (const x of pieces) pused[x.prod.id] = x.need;
-  return { ok: true, used, pused, stockAdd: use === "event" ? n : 0 };
+  return { ok: true, used, pused, stockAdd: use === "event" ? n : 0, shortages };
 }
 
 /** 記録画面の入力(商品id → 売れた数・ロス数) */
@@ -196,6 +197,7 @@ export function applyEventStock(
 
 /** 材料: qty <= min なら発注アラート */
 export function isLowMat(m: Material): boolean {
+  if (m.gone) return false;
   return m.qty <= m.min;
 }
 
