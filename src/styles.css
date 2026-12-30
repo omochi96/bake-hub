@@ -366,13 +366,23 @@ header.top small {
 }
 
 .hero {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 12px;
+  position: relative;
+  margin-bottom: 14px;
 }
-.hero img {
-  width: 116px;
-  height: 116px;
+.hero .ph-cake {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+/* 写真の左の空いているところにロゴを重ねる */
+.hero .ph-logo {
+  position: absolute;
+  left: 3%;
+  bottom: 8%;
+  width: 23%;
+  height: auto;
+  aspect-ratio: 1;
   border-radius: 50%;
   background: var(--brand);
 }

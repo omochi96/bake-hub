@@ -1,4 +1,5 @@
 // ホーム
+import cakeImg from "../assets/home-cake.jpg";
 import logoMark from "../assets/logo-mark.jpg";
 import { useData } from "../data/store";
 import { period } from "../lib/calc";
@@ -18,7 +19,8 @@ export function Home() {
   return (
     <>
       <div class="hero">
-        <img src={logoMark} alt="" />
+        <img class="ph-cake" src={cakeImg} alt="" width="980" height="490" />
+        <img class="ph-logo" src={logoMark} alt="" />
       </div>
       <h1>ホーム</h1>
       {up.length ? (
