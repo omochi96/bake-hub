@@ -2,7 +2,8 @@
 // どれも「元のデータは変えずに、変わった後の値」を返す。
 // 保存の段階で、前後の差分を increment(足し引き)として書き込む。
 import { activeLines, doughWeight, packOf, productCost, yieldOf, type MatLookup } from "./calc";
-import type { BakeUse, EventItem, Material, Plan, Product } from "./types";
+import { daysUntil } from "./format";
+import type { BakeUse, EventItem, EventRecord, Material, Plan, Product } from "./types";
 
 /** ＋1パック入庫 */
 export function packIn(m: Material): number {
@@ -166,6 +167,38 @@ export function buildEventItems(prods: Product[], draft: DraftItems, mat: MatLoo
   return its;
 }
 
+type StockItem = Pick<EventItem, "id" | "out" | "pc">;
+
+/** これより前のイベントは、記録しても今の在庫を動かさない(日) */
+export const EVENT_STOCK_DAYS = 7;
+
+/** イベントの日付から見て、記録の保存で在庫を動かすか(画面のチェックの初めの状態) */
+export function movesStock(date: string, td: string): boolean {
+  return daysUntil(date, td) >= -EVENT_STOCK_DAYS;
+}
+
+/** その記録で在庫から引いてある数。moved のない古い記録は、items の全部 */
+export function movedItems(rec?: Pick<EventRecord, "items" | "moved">): StockItem[] {
+  if (!rec) return [];
+  return rec.moved ? Object.entries(rec.moved).map(([id, out]) => ({ id, out })) : rec.items;
+}
+
+/**
+ * イベントの記録を保存するときの、在庫の変化と、記録に残す「引いた数」。
+ * move が false なら在庫は動かさず、前に引いた数をそのまま覚えておく(削除したときに戻すのはその分だけ)。
+ */
+export function eventStock(
+  prods: Product[],
+  old: Pick<EventRecord, "items" | "moved"> | undefined,
+  items: EventItem[],
+  move: boolean,
+): { after: Record<string, number>; moved: Record<string, number> } {
+  const before = movedItems(old);
+  const moved: Record<string, number> = {};
+  for (const x of move ? items : before) moved[x.id] = (moved[x.id] ?? 0) + x.out * (x.pc || 1);
+  return { after: move ? applyEventStock(prods, before, items) : {}, moved };
+}
+
 /**
  * イベント記録の保存・再編集・削除による、商品在庫の変化。
  * 古い分(oldItems)を戻してから、新しい分(newItems)を引く。0未満にはしない。
@@ -174,8 +207,8 @@ export function buildEventItems(prods: Product[], draft: DraftItems, mat: MatLoo
  */
 export function applyEventStock(
   prods: Product[],
-  oldItems: EventItem[],
-  newItems: EventItem[],
+  oldItems: StockItem[],
+  newItems: StockItem[],
 ): Record<string, number> {
   const stock = new Map(prods.map((p) => [p.id, p.stock]));
   // out はセットの数。在庫は枚数なので、入数を掛ける
@@ -183,7 +216,7 @@ export function applyEventStock(
     if (stock.has(x.id)) stock.set(x.id, stock.get(x.id)! + x.out * (x.pc || 1));
   }
   for (const x of newItems) {
-    if (stock.has(x.id)) stock.set(x.id, Math.max(0, stock.get(x.id)! - x.out * (x.pc || 1)));
+    if (stock.has(x.id)) stock.set(x.id, Math.max(Math.min(0, stock.get(x.id)!), stock.get(x.id)! - x.out * (x.pc || 1)));
   }
   const out: Record<string, number> = {};
   for (const p of prods) {

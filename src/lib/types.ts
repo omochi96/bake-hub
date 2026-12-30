@@ -181,6 +181,8 @@ export interface EventRecord {
   qr: number;
   memo?: string;
   items: EventItem[];
+  /** この記録で実際に在庫から引いた数(商品id → 個数)。ない古い記録は、items の全部を引いてある */
+  moved?: Record<string, number>;
 }
 
 /** 製造予定 */

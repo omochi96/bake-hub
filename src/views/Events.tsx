@@ -17,6 +17,9 @@ import { squareFill, type SquareFill } from "../lib/shops";
 import {
   applyEventStock,
   buildEventItems,
+  eventStock,
+  movedItems,
+  movesStock,
   type DraftItems,
 } from "../lib/stock";
 import {
@@ -356,6 +359,9 @@ function EvDetail({ s }: { s: Schedule }) {
   const r = d.events.find((x) => x.sid === s.id);
   const [D, setD] = useState<Draft>(() => loadDraft(r));
   const [editing, setEditing] = useState(false);
+  // 在庫を動かすか。触るまでは、イベントの日付で決まる(前のイベントは動かさない)
+  const [mv, setMv] = useState<boolean | null>(null);
+  const move = mv ?? movesStock(s.date, today());
   const latest = useRef(D);
   latest.current = D;
   const num = (k: Exclude<keyof Draft, "memo" | "items">, label: string) => (
@@ -383,7 +389,7 @@ function EvDetail({ s }: { s: Schedule }) {
         const mat = matLookup(data.mats, data.prods);
         const old = data.events.find((x) => x.sid === s.id);
         const items = buildEventItems(data.prods, cur.items, mat);
-        const after = applyEventStock(data.prods, old?.items ?? [], items);
+        const { after, moved } = eventStock(data.prods, old, items, move);
         const rec: EventRecord = {
           id: old?.id ?? uid(),
           sid: s.id,
@@ -398,6 +404,7 @@ function EvDetail({ s }: { s: Schedule }) {
           qr: cur.qr,
           memo: cur.memo,
           items,
+          moved,
         };
         const ops: Op[] = [
           old
@@ -417,7 +424,7 @@ function EvDetail({ s }: { s: Schedule }) {
           })),
         ];
         store.apply(ops);
-        toast("記録を保存しました");
+        toast(move ? "記録を保存しました" : "記録を保存しました(在庫は動かしていません)");
         window.scrollTo(0, 0);
       }
     }, 0);
@@ -511,8 +518,14 @@ function EvDetail({ s }: { s: Schedule }) {
             </section>
           );
         })}
-        <p class="mut">
-          保存すると、売れた数とロス数の合計ぶん、商品の在庫が減ります。
+        <label class="sell">
+          <input type="checkbox" checked={move} onChange={(e) => setMv(e.currentTarget.checked)} />
+          今の在庫からも減らす
+        </label>
+        <p class="mut" style={{ marginTop: "4px" }}>
+          {move
+            ? "保存すると、売れた数とロス数の合計ぶん、商品の在庫が減ります。"
+            : "保存しても、今の在庫は変わりません。1週間より前のイベントは、自動でこうなります。"}
         </p>
         <label class="mut" style={{ display: "block", marginTop: "8px" }}>
           振り返り(反省点・良かったこと・嬉しかったこと)
@@ -537,7 +550,7 @@ function EvDetail({ s }: { s: Schedule }) {
         label="このイベントを削除"
         onConfirm={() => {
           const data = store.data;
-          const back = r ? applyEventStock(data.prods, r.items, []) : {};
+          const back = r ? applyEventStock(data.prods, movedItems(r), []) : {};
           store.apply([
             ...Object.entries(back).map(([id, v]) => ({
               t: "incr" as const,

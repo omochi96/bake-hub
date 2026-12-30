@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matLookup } from "./calc";
-import { applyEventStock, bake, bakeNeeds, buildEventItems, isLowMat, isLowProd, packIn, planNeeds } from "./stock";
+import { applyEventStock, bake, bakeNeeds, buildEventItems, eventStock, isLowMat, isLowProd, movedItems, movesStock, packIn, planNeeds } from "./stock";
 import type { EventItem, Material, Product } from "./types";
 
 const mats: Material[] = [
@@ -316,5 +316,31 @@ describe("製造予定の材料の合計", () => {
       ["薄力粉", 400, true],
       ["バター", 350, false],
     ]);
+  });
+});
+
+describe("過去のイベントの記録では在庫を動かさない", () => {
+  const prods: Product[] = [{ ...p, id: "a", stock: 10 }];
+  const it2 = (out: number, pc?: number): EventItem => ({ id: "a", name: "a", sold: out, loss: 0, out, cost: 0, price: 0, ...(pc ? { pc } : {}) });
+  it("1週間前までは動かし、それより前は動かさない", () => {
+    expect(movesStock("2026-12-23", "2026-12-30")).toBe(true);
+    expect(movesStock("2026-12-22", "2026-12-30")).toBe(false);
+    expect(movesStock("2027-01-31", "2026-12-30")).toBe(true);
+  });
+  it("動かさずに保存した記録は、削除しても在庫が増えない", () => {
+    const r = eventStock(prods, undefined, [it2(4)], false);
+    expect(r).toEqual({ after: {}, moved: {} });
+    expect(applyEventStock(prods, movedItems({ items: [it2(4)], moved: r.moved }), [])).toEqual({});
+  });
+  it("前に引いた記録をあとから直しても在庫は動かず、削除で戻すのは引いた分だけ", () => {
+    const r = eventStock(prods, { items: [it2(2)] }, [it2(5)], false);
+    expect(r).toEqual({ after: {}, moved: { a: 2 } });
+    expect(applyEventStock(prods, movedItems({ items: [it2(5)], moved: r.moved }), [])).toEqual({ a: 12 });
+  });
+  it("動かすときは、引いた分との差だけ動く(入数も掛ける)", () => {
+    expect(eventStock(prods, { items: [it2(5)], moved: { a: 2 } }, [it2(3, 2)], true)).toEqual({ after: { a: 6 }, moved: { a: 6 } });
+  });
+  it("在庫がマイナスのとき、売れた分を引いて0に戻したりしない", () => {
+    expect(applyEventStock([{ ...p, id: "a", stock: -2 }], [], [it2(1)])).toEqual({});
   });
 });
