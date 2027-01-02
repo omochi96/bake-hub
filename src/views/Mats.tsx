@@ -7,7 +7,7 @@ import { n1, uid, y2 } from "../lib/format";
 import { liveMats, matUsed } from "../lib/lines";
 import { groupMats, MAT_CATS, matCat, matchName, usageCount } from "../lib/matcat";
 import { gramsPerUnit, JUNZURU, matAllergens, matIsAdd, matLabel, TOKUTEI } from "../lib/label";
-import { isLowMat, packIn } from "../lib/stock";
+import { packIn } from "../lib/stock";
 import type { Material } from "../lib/types";
 import { DelButton, NumField, SelectField, TextField, toast } from "../ui/parts";
 
@@ -71,9 +71,8 @@ function LabelFields({ m }: { m: Material }) {
 }
 
 function MatCard({ m, onClose }: { m: Material; onClose: () => void }) {
-  const low = isLowMat(m);
   return (
-    <div class={"card mat-ed" + (low ? " low" : "")}>
+    <div class={"card mat-ed"}>
       <div class="row">
         <h2 style={{ margin: 0 }}>{m.name}</h2>
         <button class="right" onClick={onClose}>
@@ -96,17 +95,11 @@ function MatCard({ m, onClose }: { m: Material; onClose: () => void }) {
             在庫より多く使った記録があるため、マイナスになっています。買った分を入庫すると合います。
           </p>
         )}
-        <NumField label="発注点" value={m.min} onCommit={(v) => patch(m.id, { min: v })} />
       </div>
       <div class="row">
         <b>
           原価 {y2(unitCost(m))}/{m.unit}
         </b>
-        {low && (
-          <span class="alert">
-            <b>発注が必要です</b>
-          </span>
-        )}
       </div>
       <LabelFields m={m} />
       <div class="row" style={{ marginTop: "8px" }}>
@@ -136,12 +129,10 @@ function MatCard({ m, onClose }: { m: Material; onClose: () => void }) {
 
 /** 一覧の1行。品名・原価・在庫。押すと編集が開く */
 function MatRow({ m, uses, onOpen }: { m: Material; uses: number; onOpen: () => void }) {
-  const low = isLowMat(m);
   return (
-    <button class={"mrow" + (low ? " low" : "")} onClick={onOpen}>
+    <button class={"mrow"} onClick={onOpen}>
       <span class="nm">
         {m.name}
-        {low && <em>発注</em>}
         <small>
           在庫 {n1(m.qty)}
           {m.unit}
@@ -195,7 +186,6 @@ export function Mats() {
     openId = id;
     setOpen(id);
   };
-  const al = d.mats.filter(isLowMat);
   const use = usageCount(d.prods);
   const hits = liveMats(d.mats).filter((m) => matchName(m.name, q));
   const groups = groupMats(hits, use);
@@ -239,7 +229,6 @@ export function Mats() {
           >
             材料を追加
           </button>
-          {al.length > 0 && <div class="note">【発注】{al.map((m) => m.name).join("・")}が発注点以下です。そろそろ発注しましょう</div>}
         </>
       )}
       {q && !hits.length && <p class="mut">「{q}」に当てはまる材料はありません。</p>}

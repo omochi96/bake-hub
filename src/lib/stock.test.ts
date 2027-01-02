@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matLookup } from "./calc";
-import { applyEventStock, bake, bakeNeeds, buildEventItems, eventStock, isLowMat, isLowProd, movedItems, movesStock, packIn, planNeeds } from "./stock";
+import { applyEventStock, bake, bakeNeeds, buildEventItems, eventStock, isLowProd, movedItems, movesStock, packIn, planNeeds } from "./stock";
 import type { EventItem, Material, Product } from "./types";
 
 const mats: Material[] = [
@@ -89,12 +89,6 @@ describe("イベントの記録と在庫", () => {
 });
 
 describe("お知らせ", () => {
-  it("材料は qty <= min", () => {
-    expect(isLowMat(mats[0])).toBe(true);
-    expect(isLowMat({ ...mats[1], qty: 451 })).toBe(false);
-    expect(isLowMat({ ...mats[1], qty: 450 })).toBe(true);
-  });
-
   it("商品は min > 0 かつ stock <= min", () => {
     expect(isLowProd(p)).toBe(true);
     expect(isLowProd({ ...p, min: 0, stock: 0 })).toBe(false);

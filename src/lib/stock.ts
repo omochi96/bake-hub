@@ -228,12 +228,6 @@ export function applyEventStock(
 
 // ---- お知らせ ----
 
-/** 材料: qty <= min なら発注アラート */
-export function isLowMat(m: Material): boolean {
-  if (m.gone) return false;
-  return m.qty <= m.min;
-}
-
 /** 商品: min > 0 かつ stock <= min なら在庫アラート */
 export function isLowProd(p: Product): boolean {
   return p.min > 0 && p.stock <= p.min;

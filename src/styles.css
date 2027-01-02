@@ -629,15 +629,6 @@ main.login {
   display: block;
   font-weight: 400;
 }
-.mrow em {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--warn);
-  background: var(--warnbg);
-  border-radius: 8px;
-  padding: 1px 6px;
-  margin-left: 6px;
-}
 .mrow > b {
   font-size: 16px;
   white-space: nowrap;

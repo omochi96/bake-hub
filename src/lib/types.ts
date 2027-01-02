@@ -49,7 +49,7 @@ export interface Material {
   packPrice: number;
   /** 在庫(unit) */
   qty: number;
-  /** 発注点 */
+  /** 発注点(2027-01-02 から画面では使わない。前に入れた値は残す) */
   min: number;
   /** 材料の種類(粉・穀物、乳製品・油脂など)。なければ名前から推測する */
   cat?: string;
