@@ -369,18 +369,18 @@ header.top small {
   position: relative;
   margin-bottom: 14px;
 }
-.hero .ph-cake {
+.hero .ph-main {
   display: block;
   width: 100%;
   height: auto;
   border-radius: 14px;
 }
-/* 写真の右下の空いているところにロゴを重ねる */
+/* 写真の左下の空いているところにロゴを重ねる */
 .hero .ph-logo {
   position: absolute;
-  right: 3%;
-  bottom: 6%;
-  width: 23%;
+  left: 2.5%;
+  bottom: 3%;
+  width: 18%;
   height: auto;
   aspect-ratio: 1;
   border-radius: 50%;
